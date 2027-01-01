@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { PUBLIC_SERVER_URL } from '$env/static/public';
 	import { badgeImageUrl } from '$lib/badge';
+	import { followDaysSince } from '$lib/followDays';
 	import type { ChzzkUser, StellarLinks, StellarYoutubeSummary, StreamerInfo } from '$lib/types';
 	import ShareModal from '$lib/components/ShareModal.svelte';
 	import StellarShortcutRow from '$lib/components/StellarShortcutRow.svelte';
@@ -23,6 +24,7 @@
 		onBack: () => void;
 	} = $props();
 
+	let lookupFailed = $derived(info.follow_lookup_failed ?? false);
 	let isFollowing = $derived(!!info.follow_date);
 	let isSubscribed = $derived(info.subscribe_month > 0);
 	// Subscription tier badge shown alongside the activated viewer badges —
@@ -34,26 +36,10 @@
 			? [{ imageUrl: info.subscription_badge.imageUrl, title: info.subscription_badge.title, description: null }, ...info.badges]
 			: info.badges
 	);
-	let followDays = $derived(info.follow_date ? daysSince(info.follow_date) : null);
+	let followDays = $derived(info.follow_date ? followDaysSince(info.follow_date) : null);
 	// info.follow_date arrives as "YYYY-MM-DD HH:mm:ss" — only the date part
 	// reads naturally in "...부터" ("since ...").
 	let followDateOnly = $derived(info.follow_date ? info.follow_date.split(' ')[0] : '');
-
-	// info.follow_date now comes straight from Chzzk's own API as
-	// "YYYY-MM-DD HH:mm:ss" (a space, not a "T"), which `new Date(...)`
-	// can't parse — swap it for a proper ISO-ish separator instead of
-	// assuming a date-only string.
-	// Diffing raw elapsed ms (÷ 86_400_000) only ticks over once a full 24h
-	// has passed since the exact follow timestamp, so checking again the
-	// next calendar day can still show the same count. Truncate both sides
-	// to midnight first so this increments once per calendar day instead.
-	function daysSince(dateStr: string): number {
-		const start = new Date(dateStr.replace(' ', 'T'));
-		const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-		const now = new Date();
-		const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-		return Math.round((today - startDay) / 86_400_000) + 1;
-	}
 
 	let youtube = $state<StellarYoutubeSummary | null>(null);
 	let shareModalOpen = $state(false);
@@ -109,14 +95,14 @@
 			<div class="status-row">
 				<div class="status-pill" class:active={isFollowing}>
 					<span class="pill-label">팔로우</span>
-					<span class="pill-value">{isFollowing ? '팔로잉' : '미팔로우'}</span>
+					<span class="pill-value">{lookupFailed ? '확인 실패' : isFollowing ? '팔로잉' : '미팔로우'}</span>
 					<span class="pill-sub"
 						>{isFollowing ? `${followDays}일째 · ${followDateOnly}부터` : ' '}</span
 					>
 				</div>
 				<div class="status-pill" class:active={isSubscribed}>
 					<span class="pill-label">구독</span>
-					<span class="pill-value">{isSubscribed ? `${info.subscribe_month}개월째` : '미구독'}</span>
+					<span class="pill-value">{lookupFailed ? '확인 실패' : isSubscribed ? `${info.subscribe_month}개월째` : '미구독'}</span>
 					<span class="pill-sub">&nbsp;</span>
 				</div>
 			</div>

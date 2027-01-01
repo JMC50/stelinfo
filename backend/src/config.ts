@@ -18,14 +18,20 @@ if (
     !rawVapidSubject
 ) {
     console.error("❌ [.env 오류] 필수 환경변수가 설정되지 않았습니다.");
-    console.error(`- CHZZK_CLIENT_ID: ${rawChzzkClientId}`);
-    console.error(`- CHZZK_CLIENT_SECRET: ${rawChzzkClientSecret}`);
-    console.error(`- CHZZK_REDIRECT_URI: ${rawChzzkRedirectUri}`);
-    console.error(`- JWT_SECRET: ${rawJwtSecret}`);
-    console.error(`- BROADCAST_WEBHOOK_SECRET: ${rawBroadcastWebhookSecret}`);
-    console.error(`- VAPID_PUBLIC_KEY: ${rawVapidPublicKey}`);
-    console.error(`- VAPID_PRIVATE_KEY: ${rawVapidPrivateKey}`);
-    console.error(`- VAPID_SUBJECT: ${rawVapidSubject}`);
+    // Names only — never print the values, they're secrets.
+    const required = {
+        chzzk_client_id: rawChzzkClientId,
+        chzzk_client_secret: rawChzzkClientSecret,
+        chzzk_redirect_uri: rawChzzkRedirectUri,
+        jwt_secret: rawJwtSecret,
+        broadcast_webhook_secret: rawBroadcastWebhookSecret,
+        vapid_public_key: rawVapidPublicKey,
+        vapid_private_key: rawVapidPrivateKey,
+        vapid_subject: rawVapidSubject
+    };
+    for (const [name, value] of Object.entries(required)) {
+        if (!value) console.error(`- ${name}`);
+    }
     process.exit(1);
 }
 

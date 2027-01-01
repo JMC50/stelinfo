@@ -68,22 +68,21 @@ export const stellarYoutubeConfig: Record<string, StellarYoutubeConfig> = {
         handle: "@Sakihanechannel",
         musicPlaylists: ["PL3rF5rqFNO48ZMgPuZ6XbQ1J9IT3TQtcs"]
     },
-    // No uploads yet (debuted 2026-10-11) — fill in musicPlaylists once available.
     Shizuki_Toa: {
         handle: "@ShizukiToa",
-        musicPlaylists: []
+        musicPlaylists: ["PLcPI9nDgf9PE"]
     },
     Cogane_Rang: {
         handle: "@coganerang",
-        musicPlaylists: []
+        musicPlaylists: ["PLaZu6pgLz3bE"]
     },
     Hanayo_Hiyori: {
         handle: "@HanayoHiyori",
-        musicPlaylists: []
+        musicPlaylists: ["PLZ6LbGraicCM"]
     },
     Tokino_Mary: {
         handle: "@TokinoMaryChannel",
-        musicPlaylists: []
+        musicPlaylists: ["PLQAcmCkrC0cg"]
     }
 };
 

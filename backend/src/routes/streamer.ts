@@ -33,6 +33,8 @@ streamerRouter.get("/streamer-info/:stellarId", requireAuth, async (req: express
         last_stream_title: broadcast?.title ?? "",
         last_stream_url: broadcast?.url ?? "",
         is_live: broadcast?.isLive ?? false,
+        // Lets the client show "couldn't check" instead of "not following".
+        follow_lookup_failed: followSubscribe === null,
         follow_date: followSubscribe?.followDate ?? null,
         subscribe_month: followSubscribe?.subscribeMonths ?? 0,
         subscription_badge: followSubscribe?.subscriptionBadge ?? null,

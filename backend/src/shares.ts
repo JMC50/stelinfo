@@ -155,7 +155,6 @@ type RefreshableShare = Pick<ShareRow, "id" | "channel_id" | "stellar_id" | "fol
 export async function refreshShare<T extends RefreshableShare>(share: T): Promise<T> {
     try {
         const info = await getFollowSubscribeInfo(share.stellar_id, share.channel_id);
-        if (!info) return share;
         const subscriptionBadgeJson = JSON.stringify(info.subscriptionBadge);
         const badgesJson = JSON.stringify(info.badges);
         refreshStmt.run({

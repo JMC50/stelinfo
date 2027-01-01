@@ -42,12 +42,18 @@ const PENDING_DEBUT_PROFILE_URL = (streamingChannelId: string, userIdHash: strin
     `https://comm-api.game.naver.com/nng_main/v1/chats/pending/users/${userIdHash}/profile?streamingChannelId=${streamingChannelId}&chatType=STREAMING`;
 
 const CACHE_TTL_MS = 10 * 60 * 1000;
-const cache = new Map<string, { data: FollowSubscribeInfo | null; expiresAt: number }>();
+const REQUEST_TIMEOUT_MS = 5000;
+const cache = new Map<string, { data: FollowSubscribeInfo; expiresAt: number }>();
 
+/**
+ * Throws whenever the status couldn't actually be read, so callers can't
+ * mistake "lookup failed" for "not following". Only successful lookups are
+ * cached — a transient Chzzk error is retried on the next call.
+ */
 export async function getFollowSubscribeInfo(
     stellarId: string,
     userIdHash: string
-): Promise<FollowSubscribeInfo | null> {
+): Promise<FollowSubscribeInfo> {
     const cacheKey = `${stellarId}:${userIdHash}`;
     const cached = cache.get(cacheKey);
     if (cached && cached.expiresAt > Date.now()) return cached.data;
@@ -59,63 +65,64 @@ export async function getFollowSubscribeInfo(
         : pendingDebutChannelId
           ? PENDING_DEBUT_PROFILE_URL(pendingDebutChannelId, userIdHash)
           : null;
-    let result: FollowSubscribeInfo | null = null;
+    if (!url) throw new Error(`no chzzk channel id configured for ${stellarId}`);
 
-    if (url) {
-        const res = await fetch(url, {
-            headers: {
-                Accept: "application/json",
-                "User-Agent":
-                    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
-                Referer: "https://chzzk.naver.com/"
-            }
-        });
+    const res = await fetch(url, {
+        headers: {
+            Accept: "application/json",
+            "User-Agent":
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36",
+            Referer: "https://chzzk.naver.com/"
+        },
+        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
+    });
+    if (!res.ok) throw new Error(`chzzk profile lookup for ${stellarId} failed: ${res.status}`);
 
-        if (res.ok) {
-            const body = await res.json();
-            const content = body?.content;
-            const streamingProperty = content?.streamingProperty;
-            const rawSubscriptionBadge = streamingProperty?.subscription?.badge;
-            // The subscription tier badge ("3개월", "1년", ...) lives under
-            // streamingProperty.subscription and is never itself listed in
-            // viewerBadges — it has to be pulled out separately. The
-            // PENDING_DEBUT_PROFILE_URL fallback returns this with no
-            // `title` at all, so fall back to the subscription's tierName
-            // ("팬", ...), then a generic label, rather than dropping it.
-            const subscriptionBadge: SubscriptionBadge | null = rawSubscriptionBadge?.imageUrl
-                ? {
-                      imageUrl: rawSubscriptionBadge.imageUrl,
-                      title: rawSubscriptionBadge.title ?? streamingProperty?.subscription?.tierName ?? "구독"
-                  }
-                : null;
-            // viewerBadges mixes badges the user owns but hasn't equipped
-            // with ones they have — activatedV2 is that flag on the
-            // /profile-card shape, so only surface those there. The
-            // PENDING_DEBUT_PROFILE_URL fallback doesn't include
-            // activatedV2 (or title/description) at all — there's no way
-            // to tell equipped from unequipped there, so default to
-            // showing everything rather than hiding real badges (e.g. a
-            // "founder" badge) just because this endpoint variant is
-            // missing the flag.
-            const rawViewerBadges: unknown[] = Array.isArray(content?.viewerBadges) ? content.viewerBadges : [];
-            const badges: ViewerBadge[] = rawViewerBadges
-                .filter((b: any) => b?.activatedV2 !== false && b?.badge?.imageUrl)
-                .map((b: any) => ({
-                    badgeId: b.badge.badgeId,
-                    imageUrl: b.badge.imageUrl,
-                    title: b.badge.title ?? b.badge.badgeId,
-                    description: b.badge.description ?? null,
-                    scope: b.badge.scope
-                }));
+    const body = await res.json();
+    const content = body?.content;
+    // Chzzk answers 200 with `content: null` when it can't resolve the user.
+    // A real "not following" response still has content, just no `following`.
+    if (!content) throw new Error(`chzzk profile lookup for ${stellarId} returned no content`);
+    const streamingProperty = content?.streamingProperty;
+    const rawSubscriptionBadge = streamingProperty?.subscription?.badge;
+    // The subscription tier badge ("3개월", "1년", ...) lives under
+    // streamingProperty.subscription and is never itself listed in
+    // viewerBadges — it has to be pulled out separately. The
+    // PENDING_DEBUT_PROFILE_URL fallback returns this with no
+    // `title` at all, so fall back to the subscription's tierName
+    // ("팬", ...), then a generic label, rather than dropping it.
+    const subscriptionBadge: SubscriptionBadge | null = rawSubscriptionBadge?.imageUrl
+        ? {
+              imageUrl: rawSubscriptionBadge.imageUrl,
+              title: rawSubscriptionBadge.title ?? streamingProperty?.subscription?.tierName ?? "구독"
+          }
+        : null;
+    // viewerBadges mixes badges the user owns but hasn't equipped
+    // with ones they have — activatedV2 is that flag on the
+    // /profile-card shape, so only surface those there. The
+    // PENDING_DEBUT_PROFILE_URL fallback doesn't include
+    // activatedV2 (or title/description) at all — there's no way
+    // to tell equipped from unequipped there, so default to
+    // showing everything rather than hiding real badges (e.g. a
+    // "founder" badge) just because this endpoint variant is
+    // missing the flag.
+    const rawViewerBadges: unknown[] = Array.isArray(content?.viewerBadges) ? content.viewerBadges : [];
+    const badges: ViewerBadge[] = rawViewerBadges
+        .filter((b: any) => b?.activatedV2 !== false && b?.badge?.imageUrl)
+        .map((b: any) => ({
+            badgeId: b.badge.badgeId,
+            imageUrl: b.badge.imageUrl,
+            title: b.badge.title ?? b.badge.badgeId,
+            description: b.badge.description ?? null,
+            scope: b.badge.scope
+        }));
 
-            result = {
-                followDate: streamingProperty?.following?.followDate ?? null,
-                subscribeMonths: streamingProperty?.subscription?.accumulativeMonth ?? 0,
-                subscriptionBadge,
-                badges
-            };
-        }
-    }
+    const result: FollowSubscribeInfo = {
+        followDate: streamingProperty?.following?.followDate ?? null,
+        subscribeMonths: streamingProperty?.subscription?.accumulativeMonth ?? 0,
+        subscriptionBadge,
+        badges
+    };
 
     cache.set(cacheKey, { data: result, expiresAt: Date.now() + CACHE_TTL_MS });
     return result;

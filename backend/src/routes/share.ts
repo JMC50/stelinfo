@@ -68,17 +68,18 @@ shareRouter.post(
         try {
             // Re-read live follow/subscribe status from Chzzk rather than
             // trusting anything the client sent — this snapshot is the
-            // whole point of the verification feature downstream.
+            // whole point of the verification feature downstream. Throws if
+            // Chzzk can't be read, so a failed lookup never issues a card.
             const followSubscribe = await getFollowSubscribeInfo(stellarId, user.channel_id);
 
             const id = upsertShare({
                 channelId: user.channel_id,
                 stellarId,
                 claimedHandle,
-                followDate: followSubscribe?.followDate ?? null,
-                subscribeMonth: followSubscribe?.subscribeMonths ?? 0,
-                subscriptionBadge: followSubscribe?.subscriptionBadge ?? null,
-                badges: followSubscribe?.badges ?? []
+                followDate: followSubscribe.followDate,
+                subscribeMonth: followSubscribe.subscribeMonths,
+                subscriptionBadge: followSubscribe.subscriptionBadge,
+                badges: followSubscribe.badges
             });
             // Remembered per-user (not per-share) so the next share form —
             // for any stellar — starts pre-filled with whatever was typed
@@ -90,7 +91,7 @@ shareRouter.post(
             res.json(serializeShare(share));
         } catch (err) {
             console.error("share creation failed:", err);
-            res.status(502).json({ error: "failed to fetch follow/subscribe data" });
+            res.status(502).json({ error: "치지직에서 팔로우・구독 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요." });
         }
     }
 );

@@ -20,5 +20,9 @@
   "bugs": {
     "url": "https://github.com/JMC50/stelinfo/issues"
   },
-  "homepage": "https://github.com/JMC50/stelinfo#readme"
+  "homepage": "https://github.com/JMC50/stelinfo#readme",
+  "devDependencies": {
+    "concurrently": "^9.2.5",
+    "nodemon": "^3.1.15"
+  }
 }

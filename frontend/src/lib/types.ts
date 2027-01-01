@@ -79,6 +79,8 @@ export type VerifyResult =
 	  };
 
 export interface StreamerInfo {
+	/** True when Chzzk could not be read, so follow/subscribe values are unknown. */
+	follow_lookup_failed?: boolean;
 	follow_date: string | null;
 	memberName: string;
 	stellar: string;

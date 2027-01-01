@@ -1,6 +1,7 @@
 import express from "express";
 import { requireAuth } from "../auth";
 import db from "../db";
+import { followDaysSince } from "../followDays";
 import { normalizeShareId, refreshShare } from "../shares";
 import { getStreamerInfo } from "../streamerInfo";
 
@@ -25,18 +26,6 @@ const lookupStmt = db.prepare(`
     JOIN users ON users.channel_id = shares.channel_id
     WHERE shares.id = ? AND shares.revoked_at IS NULL
 `);
-
-// Same "days since" convention InfoDetail.svelte uses for display — a
-// follow_date of today counts as day 1, not day 0. Truncating both sides to
-// midnight (rather than diffing raw elapsed ms) makes this tick over once
-// per calendar day instead of once per full 24h from the exact follow time.
-function followDaysSince(followDate: string): number {
-    const start = new Date(followDate.replace(" ", "T"));
-    const startDay = new Date(start.getFullYear(), start.getMonth(), start.getDate()).getTime();
-    const now = new Date();
-    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    return Math.round((today - startDay) / 86_400_000) + 1;
-}
 
 verifyRouter.post("/verify/batch", requireAuth, async (req, res) => {
     const { ids, minFollowDays, minSubscribeMonths, stellarId } = req.body ?? {};
